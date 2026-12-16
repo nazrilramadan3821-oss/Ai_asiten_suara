@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novavoice.offline.engine.NovaVoiceEngine
+import com.novavoice.offline.engine.Persona
 import com.novavoice.offline.engine.wavToM4a
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,8 +64,12 @@ class EngineTest {
 
         // Pembatalan menghapus berkas
         val cancelled = File(dir, "c.wav")
-        assertTrue(runCatching { engine.synthesize(text, 0, 1f, 5, cancelled, { true }) }.exceptionOrNull() is CancellationException)
+        assertTrue(runCatching { engine.synthesize(text, 0, 1f, 5, cancelled, isCancelled = { true }) }.exceptionOrNull() is CancellationException)
         assertFalse(cancelled.exists())
+
+        // Karakter anak dan nada otomatis
+        val kid = engine.synthesize("Hore, aku senang sekali! Tapi aku sedih kalau kamu pergi.", 0, 1f, 5, File(dir, "k.wav"), Persona.ANAK, null)
+        assertTrue(kid.audioSeconds > 3)
 
         // Ekspor M4A
         val m4a = File(dir, "f.m4a")

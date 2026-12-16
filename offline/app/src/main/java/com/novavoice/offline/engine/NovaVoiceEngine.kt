@@ -92,11 +92,13 @@ class NovaVoiceEngine(private val context: Context) {
         speed: Float,
         steps: Int,
         target: File,
+        persona: Persona = Persona.ASLI,
+        mood: Mood? = Mood.NETRAL,
         isCancelled: () -> Boolean = { false },
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): Stats {
-        val chunks = chunkText(TextNormalizer.normalize(text))
-        require(chunks.any { c -> c.text.any { it.isLetterOrDigit() } }) { "Teks kosong. Tulis sesuatu dulu." }
+        val segments = planSegments(TextNormalizer.normalize(text), mood)
+        require(segments.any { s -> s.chunk.text.any { it.isLetterOrDigit() } }) { "Teks kosong. Tulis sesuatu dulu." }
         load()
         val engine = tts!!
         val rate = engine.sampleRate()
@@ -104,29 +106,29 @@ class NovaVoiceEngine(private val context: Context) {
         var ok = false
         val writer = WavWriter(target, rate)
         try {
-            chunks.forEachIndexed { index, chunk ->
+            segments.forEachIndexed { index, (chunk, tone) ->
                 if (isCancelled()) throw CancellationException("Dibatalkan")
-                onProgress(index, chunks.size)
+                onProgress(index, segments.size)
                 if (chunk.text.none { it.isLetterOrDigit() }) return@forEachIndexed
                 // Tanpa callback JNI: lambda Kotlin 2.x tidak ditemukan oleh kode native.
                 // Pembatalan diperiksa di antara potongan (maks. 220 karakter).
                 val audio = engine.generateWithConfig(
                     chunk.text,
-                    GenerationConfig(sid = sid, speed = speed, numSteps = steps, extra = mapOf("lang" to "id")),
+                    GenerationConfig(sid = sid, speed = modelSpeed(speed, persona, tone), numSteps = steps, extra = mapOf("lang" to "id")),
                 )
                 if (isCancelled()) throw CancellationException("Dibatalkan")
                 check(audio.samples.isNotEmpty()) { "Model tidak menghasilkan audio." }
-                writer.write(audio.samples)
-                writer.silence(chunk.pauseMs)
+                writer.write(shiftPitch(audio.samples, persona.pitch * tone.pitch, tone.gain))
+                writer.silence((chunk.pauseMs * tone.pause).toInt())
             }
-            onProgress(chunks.size, chunks.size)
+            onProgress(segments.size, segments.size)
             ok = true
         } finally {
             writer.close()
             if (!ok) target.delete()
         }
         val stats = Stats(writer.samples.toFloat() / rate, (System.currentTimeMillis() - start) / 1000f)
-        Log.i(TAG, "audio=${stats.audioSeconds}s proses=${stats.generateSeconds}s potongan=${chunks.size} sid=$sid")
+        Log.i(TAG, "audio=${stats.audioSeconds}s proses=${stats.generateSeconds}s potongan=${segments.size} sid=$sid karakter=$persona nada=${mood ?: segments.map { it.mood }}")
         return stats
     }
 

@@ -15,6 +15,11 @@ pemotongan teks, pengelolaan memori, pemutar, riwayat, dan ekspor.
 | Piper `id_ID-news_tts` | Ditolak: kartu model di paketnya milik suara Malayalam, asal data tidak bisa dibuktikan |
 | Meta MMS `ind` | Tidak dipilih: lisensi non-komersial (CC-BY-NC) |
 
+## Karakter dan nada
+- **Karakter** (Anak-anak, Remaja, Dewasa berat, Kakek/Nenek) adalah efek tinggi nada di atas 10 suara dasar, bukan suara anak asli.
+- **Nada** (Netral, Ceria, Sedih, Marah, Tenang, Semangat) mengatur kecepatan, tinggi nada, volume, dan jeda. Model tidak berakting emosi.
+- **Otomatis** menebak nada tiap kalimat dari kata kunci dan tanda seru. Sindiran atau konteks tidak dipahami.
+
 ## Pasang di HP
 1. GitHub → tab **Actions → Build APK Offline** → buka hasil terbaru.
 2. Di **Artifacts**, unduh `NovaVoiceOffline-apk`, ekstrak, ketuk `app-debug.apk`.

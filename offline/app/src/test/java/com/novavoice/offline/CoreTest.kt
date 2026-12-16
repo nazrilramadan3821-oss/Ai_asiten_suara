@@ -2,7 +2,13 @@ package com.novavoice.offline
 
 import com.novavoice.offline.engine.TextNormalizer.normalize
 import com.novavoice.offline.engine.TextNormalizer.terbilang
+import com.novavoice.offline.engine.Mood
+import com.novavoice.offline.engine.Persona
 import com.novavoice.offline.engine.WavWriter
+import com.novavoice.offline.engine.detectMood
+import com.novavoice.offline.engine.modelSpeed
+import com.novavoice.offline.engine.planSegments
+import com.novavoice.offline.engine.shiftPitch
 import com.novavoice.offline.engine.chunkText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,6 +42,28 @@ class CoreTest {
         assertEquals(0, chunks.last().pauseMs)
         assertTrue(chunkText("   \n  ").isEmpty())
         assertTrue(chunkText("a".repeat(500), 100).all { it.text.length <= 100 })
+    }
+
+    @Test
+    fun moodFollowsText() {
+        assertEquals(Mood.SEDIH, detectMood("Aku sangat sedih."))
+        assertEquals(Mood.CERIA, detectMood("Hore, kita senang!"))
+        assertEquals(Mood.MARAH, detectMood("Aku muak!"))
+        assertEquals(Mood.SEMANGAT, detectMood("Kita berangkat sekarang!"))
+        assertEquals(Mood.NETRAL, detectMood("Rapat dimulai pukul sembilan."))
+        // "ayo" tidak boleh cocok di dalam kata lain
+        assertEquals(Mood.NETRAL, detectMood("Mereka tinggal di Surabaya."))
+        val plan = planSegments("Aku senang. Aku bahagia. Lalu aku menangis.", null)
+        assertEquals(listOf(Mood.CERIA, Mood.SEDIH), plan.map { it.mood })
+        assertEquals(0, plan.last().chunk.pauseMs)
+        assertTrue(planSegments("Aku senang.", Mood.SEDIH).all { it.mood == Mood.SEDIH })
+    }
+
+    @Test
+    fun pitchShift() {
+        assertEquals(500, shiftPitch(FloatArray(1000) { 0.5f }, 2f).size)
+        assertEquals(1f, shiftPitch(FloatArray(10) { 0.9f }, 1f, 2f).first())
+        assertTrue(modelSpeed(1f, Persona.ANAK, Mood.NETRAL) < 1f)
     }
 
     @Test

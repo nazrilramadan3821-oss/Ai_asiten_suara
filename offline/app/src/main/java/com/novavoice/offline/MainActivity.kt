@@ -38,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.novavoice.offline.engine.Mood
+import com.novavoice.offline.engine.Persona
 import com.novavoice.offline.engine.VOICES
 
 class MainActivity : ComponentActivity() {
@@ -95,6 +97,20 @@ private fun Screen(model: MainViewModel) {
                 VOICES.filter { it.female == female }.forEach { v ->
                     FilterChip(model.voice == v, { model.voice = v }, { Text(v.label) })
                 }
+            }
+        }
+        item {
+            Text("Karakter (efek tinggi nada)")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Persona.entries.forEach { p -> FilterChip(model.persona == p, { model.persona = p }, { Text(p.label) }) }
+            }
+            Text("Nada bicara")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(model.mood == null, { model.mood = null }, { Text("Otomatis") })
+                Mood.entries.forEach { m -> FilterChip(model.mood == m, { model.mood = m }, { Text(m.label) }) }
+            }
+            if (model.mood == null) {
+                Text("Nada ditebak per kalimat dari kata dan tanda baca.", style = MaterialTheme.typography.bodySmall)
             }
         }
         item {

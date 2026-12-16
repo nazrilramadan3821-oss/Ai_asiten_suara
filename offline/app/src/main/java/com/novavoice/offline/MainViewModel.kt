@@ -10,7 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.novavoice.offline.engine.Mood
 import com.novavoice.offline.engine.NovaVoiceEngine
+import com.novavoice.offline.engine.Persona
 import com.novavoice.offline.engine.VOICES
 import com.novavoice.offline.engine.wavToM4a
 import kotlinx.coroutines.CancellationException
@@ -33,6 +35,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var text by mutableStateOf("")
     var voice by mutableStateOf(VOICES[0])
     var speed by mutableStateOf(1f)
+    var persona by mutableStateOf(Persona.ASLI)
+    /** null = Otomatis mengikuti teks. */
+    var mood by mutableStateOf<Mood?>(null)
     var steps by mutableStateOf(8)
     var status by mutableStateOf(ModelStatus.BELUM)
         private set
@@ -105,12 +110,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             try {
                 val stats = withContext(Dispatchers.Default) {
-                    engine.synthesize(input, voice.sid, speed, steps, target, { !isActive() }) { done, total ->
+                    engine.synthesize(input, voice.sid, speed, steps, target, persona, mood, { !isActive() }) { done, total ->
                         busy = "Membuat suara... ${done}/${total} bagian"
                     }
                 }
                 status = ModelStatus.SIAP
-                File(dir, "suara-$stamp.txt").writeText("${voice.label}: ${input.trim().take(60)}")
+                File(dir, "suara-$stamp.txt").writeText("${voice.label} · ${persona.label} · ${mood?.label ?: "Otomatis"}: ${input.trim().take(60)}")
                 message = "Selesai: ${"%.1f".format(stats.audioSeconds)} dtk audio dalam ${"%.1f".format(stats.generateSeconds)} dtk."
             } catch (e: CancellationException) {
                 target.delete()
