@@ -96,3 +96,6 @@ Konfigurasi contoh (tanpa rahasia): `backend/.env.example`.
   tidak bisa memverifikasi identitas secara otomatis; verifikasi tambahan mengikuti ElevenLabs.
 - Catatan: endpoint dubbing `/v1/dubbing` yang dipakai sudah ditandai *deprecated* oleh ElevenLabs.
   Masih terdokumentasi, tetapi mungkin perlu diperbarui nanti.
+
+## Versi offline (tanpa server)
+Lihat [offline/README.md](offline/README.md).

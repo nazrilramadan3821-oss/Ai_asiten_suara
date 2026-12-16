@@ -1,0 +1,136 @@
+package com.novavoice.offline.engine
+
+import android.app.ActivityManager
+import android.content.Context
+import android.util.Log
+import com.k2fsa.sherpa.onnx.GenerationConfig
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
+import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
+
+/** Suara preset model Supertonic 3. Gender dipastikan dari pengukuran tinggi nada. */
+data class VoicePreset(val sid: Int, val label: String, val female: Boolean)
+
+val VOICES = (0..9).map { VoicePreset(it, if (it < 5) "Feminin ${it + 1}" else "Maskulin ${it - 4}", it < 5) }
+
+data class Stats(val audioSeconds: Float, val generateSeconds: Float)
+
+class NotEnoughMemory(message: String) : Exception(message)
+
+/**
+ * NOVAVOICE TTS Engine: normalisasi teks -> pemotongan -> model neural Supertonic 3 (ONNX,
+ * lewat sherpa-onnx; tokenisasi, decoder, dan vocoder ada di dalamnya) -> WAV.
+ * Tidak satu pun langkah memakai jaringan. Fungsi-fungsi ini blocking: jangan panggil di UI thread.
+ */
+class NovaVoiceEngine(private val context: Context) {
+    private var tts: OfflineTts? = null
+
+    val isLoaded get() = tts != null
+
+    private val files = listOf(
+        "duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx",
+        "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin",
+    )
+
+    fun missingFiles(): List<String> {
+        val present = context.assets.list(DIR).orEmpty().toSet()
+        return files.filterNot { it in present }
+    }
+
+    fun modelBytes(): Long = files.sumOf { name ->
+        runCatching { context.assets.openFd("$DIR/$name").use { it.length } }.getOrDefault(0L)
+    }
+
+    fun memory(): ActivityManager.MemoryInfo = ActivityManager.MemoryInfo().also {
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
+    }
+
+    @Synchronized
+    fun load() {
+        if (tts != null) return
+        val missing = missingFiles()
+        check(missing.isEmpty()) { "Model belum terpasang di APK ini: ${missing.joinToString()}" }
+        val info = memory()
+        if (info.lowMemory || info.availMem < MIN_FREE_BYTES) {
+            throw NotEnoughMemory(
+                "RAM kosong hanya ${info.availMem shr 20} MB, butuh sekitar ${MIN_FREE_BYTES shr 20} MB. " +
+                    "Tutup aplikasi lain lalu coba lagi.",
+            )
+        }
+        val model = OfflineTtsSupertonicModelConfig(
+            durationPredictor = "$DIR/${files[0]}",
+            textEncoder = "$DIR/${files[1]}",
+            vectorEstimator = "$DIR/${files[2]}",
+            vocoder = "$DIR/${files[3]}",
+            ttsJson = "$DIR/${files[4]}",
+            unicodeIndexer = "$DIR/${files[5]}",
+            voiceStyle = "$DIR/${files[6]}",
+        )
+        val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+        val start = System.currentTimeMillis()
+        tts = OfflineTts(
+            context.assets,
+            OfflineTtsConfig(model = OfflineTtsModelConfig(supertonic = model, numThreads = threads)),
+        )
+        Log.i(TAG, "model dimuat dalam ${System.currentTimeMillis() - start} ms, thread=$threads")
+    }
+
+    @Synchronized
+    fun release() {
+        tts?.release()
+        tts = null
+    }
+
+    /** Membuat WAV di [target]. Berkas dihapus jika gagal atau dibatalkan. */
+    @Synchronized
+    fun synthesize(
+        text: String,
+        sid: Int,
+        speed: Float,
+        steps: Int,
+        target: File,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Stats {
+        val chunks = chunkText(TextNormalizer.normalize(text))
+        require(chunks.any { c -> c.text.any { it.isLetterOrDigit() } }) { "Teks kosong. Tulis sesuatu dulu." }
+        load()
+        val engine = tts!!
+        val rate = engine.sampleRate()
+        val start = System.currentTimeMillis()
+        var ok = false
+        val writer = WavWriter(target, rate)
+        try {
+            chunks.forEachIndexed { index, chunk ->
+                if (isCancelled()) throw CancellationException("Dibatalkan")
+                onProgress(index, chunks.size)
+                if (chunk.text.none { it.isLetterOrDigit() }) return@forEachIndexed
+                val audio = engine.generateWithConfigAndCallback(
+                    chunk.text,
+                    GenerationConfig(sid = sid, speed = speed, numSteps = steps, extra = mapOf("lang" to "id")),
+                ) { _ -> if (isCancelled()) 0 else 1 }
+                if (isCancelled()) throw CancellationException("Dibatalkan")
+                check(audio.samples.isNotEmpty()) { "Model tidak menghasilkan audio." }
+                writer.write(audio.samples)
+                writer.silence(chunk.pauseMs)
+            }
+            onProgress(chunks.size, chunks.size)
+            ok = true
+        } finally {
+            writer.close()
+            if (!ok) target.delete()
+        }
+        val stats = Stats(writer.samples.toFloat() / rate, (System.currentTimeMillis() - start) / 1000f)
+        Log.i(TAG, "audio=${stats.audioSeconds}s proses=${stats.generateSeconds}s potongan=${chunks.size} sid=$sid")
+        return stats
+    }
+
+    companion object {
+        const val TAG = "NovaVoice"
+        const val DIR = "model"
+        const val MIN_FREE_BYTES = 500L * 1024 * 1024
+    }
+}
