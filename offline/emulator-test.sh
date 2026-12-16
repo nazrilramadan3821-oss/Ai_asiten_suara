@@ -9,7 +9,7 @@ gradle connectedDebugAndroidTest -Pabi=x86_64 --no-daemon --stacktrace || status
 adb logcat -d -s NovaVoice NovaVoiceHasil | tee hasil-uji.txt
 if [ $status -ne 0 ]; then
   echo '--- diagnosa ---'
-  adb logcat -d -b crash | tail -80
+  adb logcat -d -b crash | head -60
   adb logcat -d | grep -iE 'sherpa|onnx|novavoice|lowmemory|lmkd|Fatal|AndroidRuntime|TestRunner' | tail -80
 fi
 exit $status

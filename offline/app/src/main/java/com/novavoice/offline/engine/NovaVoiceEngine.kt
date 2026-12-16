@@ -108,10 +108,12 @@ class NovaVoiceEngine(private val context: Context) {
                 if (isCancelled()) throw CancellationException("Dibatalkan")
                 onProgress(index, chunks.size)
                 if (chunk.text.none { it.isLetterOrDigit() }) return@forEachIndexed
-                val audio = engine.generateWithConfigAndCallback(
+                // Tanpa callback JNI: lambda Kotlin 2.x tidak ditemukan oleh kode native.
+                // Pembatalan diperiksa di antara potongan (maks. 220 karakter).
+                val audio = engine.generateWithConfig(
                     chunk.text,
                     GenerationConfig(sid = sid, speed = speed, numSteps = steps, extra = mapOf("lang" to "id")),
-                ) { _ -> if (isCancelled()) 0 else 1 }
+                )
                 if (isCancelled()) throw CancellationException("Dibatalkan")
                 check(audio.samples.isNotEmpty()) { "Model tidak menghasilkan audio." }
                 writer.write(audio.samples)
