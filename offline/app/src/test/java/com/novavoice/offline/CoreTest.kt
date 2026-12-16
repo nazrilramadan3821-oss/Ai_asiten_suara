@@ -9,6 +9,7 @@ import com.novavoice.offline.engine.detectMood
 import com.novavoice.offline.engine.modelSpeed
 import com.novavoice.offline.engine.planSegments
 import com.novavoice.offline.engine.shiftPitch
+import com.novavoice.offline.engine.shortStart
 import com.novavoice.offline.engine.chunkText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,6 +58,14 @@ class CoreTest {
         assertEquals(listOf(Mood.CERIA, Mood.SEDIH), plan.map { it.mood })
         assertEquals(0, plan.last().chunk.pauseMs)
         assertTrue(planSegments("Aku senang.", Mood.SEDIH).all { it.mood == Mood.SEDIH })
+    }
+
+    @Test
+    fun firstChunkIsShort() {
+        val plan = shortStart(planSegments("Ini kalimat pembuka yang cukup panjang, lalu dilanjutkan dengan bagian kedua yang juga panjang sekali.", Mood.NETRAL))
+        assertEquals(2, plan.size)
+        assertTrue(plan.first().chunk.text.length <= 70)
+        assertEquals(1, shortStart(planSegments("Halo.", null)).size)
     }
 
     @Test

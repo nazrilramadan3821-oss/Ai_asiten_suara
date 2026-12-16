@@ -14,6 +14,7 @@ import com.novavoice.offline.engine.Mood
 import com.novavoice.offline.engine.NovaVoiceEngine
 import com.novavoice.offline.engine.Persona
 import com.novavoice.offline.engine.VOICES
+import com.novavoice.offline.engine.VoicePreset
 import com.novavoice.offline.engine.wavToM4a
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -29,13 +30,27 @@ import java.util.Locale
 enum class ModelStatus { BELUM, MEMUAT, SIAP, GAGAL }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
-    private val engine = NovaVoiceEngine(app)
+    private val engine = NovaVoiceEngine.shared(app)
+    private val prefs = app.getSharedPreferences("suara", 0)
     private val dir = File(app.filesDir, "hasil").apply { mkdirs() }
 
     var text by mutableStateOf("")
-    var voice by mutableStateOf(VOICES[0])
+    // Karakter suara ini juga dipakai layanan suara untuk aplikasi lain.
+    private var voiceState by mutableStateOf(VOICES[prefs.getInt("sid", 0).coerceIn(0, 9)])
+    var voice: VoicePreset
+        get() = voiceState
+        set(value) {
+            voiceState = value
+            prefs.edit().putInt("sid", value.sid).apply()
+        }
     var speed by mutableStateOf(1f)
-    var persona by mutableStateOf(Persona.ASLI)
+    private var personaState by mutableStateOf(Persona.entries[prefs.getInt("persona", 0).coerceIn(0, Persona.entries.size - 1)])
+    var persona: Persona
+        get() = personaState
+        set(value) {
+            personaState = value
+            prefs.edit().putInt("persona", value.ordinal).apply()
+        }
     /** null = Otomatis mengikuti teks. */
     var mood by mutableStateOf<Mood?>(null)
     var steps by mutableStateOf(8)
@@ -213,7 +228,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Dipanggil saat sistem kekurangan memori: lepaskan model bila sedang menganggur. */
     fun trimMemory() {
-        if (job?.isActive != true && status == ModelStatus.SIAP) {
+        if (job?.isActive != true && !engine.keepLoaded && status == ModelStatus.SIAP) {
             status = ModelStatus.BELUM
             viewModelScope.launch(Dispatchers.Default) { engine.release() }
         }
@@ -222,6 +237,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         stop()
         job?.cancel()
-        Thread { engine.release() }.start()
+        if (!engine.keepLoaded) Thread { engine.release() }.start()
     }
 }

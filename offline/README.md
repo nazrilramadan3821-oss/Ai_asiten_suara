@@ -20,6 +20,12 @@ pemotongan teks, pengelolaan memori, pemutar, riwayat, dan ekspor.
 - **Nada** (Netral, Ceria, Sedih, Marah, Tenang, Semangat) mengatur kecepatan, tinggi nada, volume, dan jeda. Model tidak berakting emosi.
 - **Otomatis** menebak nada tiap kalimat dari kata kunci dan tanda seru. Sindiran atau konteks tidak dipahami.
 
+## Dipakai aplikasi lain
+NovaVoice juga mesin suara Android. Aplikasi lain menyambung dengan
+`TextToSpeech(context, listener, "com.novavoice.offline")`, atau pilih di Setelan HP → Text-to-speech.
+Suara dan karakter mengikuti pilihan di aplikasi ini. Audio dikirim per potongan agar cepat terdengar,
+tetapi tetap ada jeda karena suara dihitung di HP.
+
 ## Pasang di HP
 1. GitHub → tab **Actions → Build APK Offline** → buka hasil terbaru.
 2. Di **Artifacts**, unduh `NovaVoiceOffline-apk`, ekstrak, ketuk `app-debug.apk`.

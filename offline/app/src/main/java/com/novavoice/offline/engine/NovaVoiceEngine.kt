@@ -30,6 +30,56 @@ class NovaVoiceEngine(private val context: Context) {
 
     val isLoaded get() = tts != null
 
+    /** true selama layanan suara dipakai aplikasi lain: model jangan dilepas agar jawaban cepat. */
+    @Volatile
+    var keepLoaded = false
+
+    /** Memuat model dan menjalankan satu sintesis pendek agar permintaan pertama tidak lambat. */
+    @Synchronized
+    fun warmUp() {
+        load()
+        tts!!.generateWithConfig("Halo.", GenerationConfig(sid = 0, numSteps = 2, extra = mapOf("lang" to "id")))
+    }
+
+    /**
+     * Sintesis mengalir: [sink] menerima audio per potongan begitu selesai, sehingga pemutaran bisa
+     * dimulai sebelum seluruh teks jadi. Potongan pertama sengaja pendek untuk memperkecil jeda.
+     */
+    @Synchronized
+    fun stream(
+        text: String,
+        sid: Int,
+        speed: Float,
+        persona: Persona,
+        pitch: Float,
+        mood: Mood?,
+        isCancelled: () -> Boolean,
+        sink: (FloatArray, Int) -> Boolean,
+    ) {
+        val segments = shortStart(planSegments(TextNormalizer.normalize(text), mood))
+        load()
+        val engine = tts!!
+        val rate = engine.sampleRate()
+        for ((chunk, tone) in segments) {
+            if (isCancelled()) return
+            if (chunk.text.none { it.isLetterOrDigit() }) continue
+            val total = (persona.pitch * tone.pitch * pitch).coerceIn(0.75f, 1.4f)
+            val audio = engine.generateWithConfig(
+                chunk.text,
+                GenerationConfig(
+                    sid = sid,
+                    speed = (speed * persona.speed * tone.speed / total).coerceIn(0.6f, 1.7f),
+                    numSteps = 5,
+                    extra = mapOf("lang" to "id"),
+                ),
+            )
+            if (isCancelled()) return
+            if (!sink(shiftPitch(audio.samples, total, tone.gain), rate)) return
+            val pause = (chunk.pauseMs * tone.pause).toInt()
+            if (pause > 0 && !sink(FloatArray(rate * pause / 1000), rate)) return
+        }
+    }
+
     private val files = listOf(
         "duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx",
         "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin",
@@ -133,6 +183,13 @@ class NovaVoiceEngine(private val context: Context) {
     }
 
     companion object {
+        @Volatile
+        private var instance: NovaVoiceEngine? = null
+
+        /** Satu model untuk layar aplikasi dan layanan suara, supaya RAM tidak terpakai dua kali. */
+        fun shared(context: Context): NovaVoiceEngine =
+            instance ?: synchronized(this) { instance ?: NovaVoiceEngine(context.applicationContext).also { instance = it } }
+
         const val TAG = "NovaVoice"
         const val DIR = "model"
         const val MIN_FREE_BYTES = 500L * 1024 * 1024

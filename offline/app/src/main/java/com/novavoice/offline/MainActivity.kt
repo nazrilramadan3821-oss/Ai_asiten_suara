@@ -160,6 +160,7 @@ private fun Screen(model: MainViewModel) {
             }
         }
         item {
+            Text("Aplikasi lain (mis. NIKO) bisa memakai suara dan karakter yang dipilih di sini.", style = MaterialTheme.typography.bodySmall)
             Text(model.info, style = MaterialTheme.typography.bodySmall)
             Text("Ekspor MP3 belum didukung. Voice cloning tidak tersedia.", style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { about = !about }) { Text("Lisensi dan aturan pemakaian") }

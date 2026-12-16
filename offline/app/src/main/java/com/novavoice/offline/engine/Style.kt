@@ -65,6 +65,21 @@ fun planSegments(text: String, mood: Mood?): List<Segment> {
     return segments
 }
 
+/** Memecah potongan pertama yang panjang supaya bunyi pertama cepat keluar. */
+fun shortStart(segments: List<Segment>, max: Int = 70): List<Segment> {
+    val first = segments.firstOrNull() ?: return segments
+    val text = first.chunk.text
+    if (text.length <= max) return segments
+    val head = text.substring(0, max)
+    var cut = maxOf(head.lastIndexOf(", "), head.lastIndexOf(". ")) + 1
+    if (cut < 20) cut = head.lastIndexOf(' ')
+    if (cut <= 0) return segments
+    return listOf(
+        Segment(Chunk(text.substring(0, cut).trim(), 0), first.mood),
+        Segment(Chunk(text.substring(cut).trim(), first.chunk.pauseMs), first.mood),
+    ) + segments.drop(1)
+}
+
 /** Mengubah tinggi nada dengan resampling. Durasi ikut berubah, jadi dikompensasi lewat [modelSpeed]. */
 fun shiftPitch(samples: FloatArray, pitch: Float, gain: Float = 1f): FloatArray {
     if (samples.isEmpty()) return samples
