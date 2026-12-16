@@ -40,7 +40,7 @@ class CoreTest {
 
     @Test
     fun wavHeader() {
-        val file = File.createTempFile("nv", ".wav")
+        val file = File.createTempFile("nova", ".wav")
         WavWriter(file, 44100).use { it.write(floatArrayOf(0f, 1f, -1f)) }
         assertEquals(50L, file.length())
         assertEquals("RIFF", file.readBytes().copyOf(4).decodeToString())
