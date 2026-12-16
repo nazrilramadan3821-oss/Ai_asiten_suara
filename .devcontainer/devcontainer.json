@@ -1,0 +1,6 @@
+{
+  "name": "NovaVoice",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "forwardPorts": [8787],
+  "portsAttributes": { "8787": { "label": "NovaVoice API" } }
+}
