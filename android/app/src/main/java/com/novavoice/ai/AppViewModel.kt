@@ -232,8 +232,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stop()
         task("Membuat audio...") {
             val body = JSONObject().put("text", text.trim()).put("voiceId", voice.id).put("style", style)
-                .put("model", model).put("format", format).put("speed", speed.toDouble())
-            if (manual) body.put("stability", stability.toDouble()).put("expression", expression.toDouble())
+                .put("model", model).put("format", format)
+            if (manual) body.put("speed", speed.toDouble()).put("stability", stability.toDouble()).put("expression", expression.toDouble())
             val id = UUID.randomUUID().toString()
             val file = io { api.media("POST", "/tts", body, store.dir, id) }
             val project = Project(id, text.trim().take(40), "tts", file.name, System.currentTimeMillis())
@@ -350,8 +350,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             System.currentTimeMillis(), dubId, targetLang,
         )
         addProject(project)
-        loadAccount()
-        waitDub(project)
+        // Job sudah dibuat: kegagalan setelah ini tidak boleh memicu unggah (dan biaya) ulang.
+        try {
+            loadAccount()
+            waitDub(project)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            message = "${e.message} Cek lagi lewat Audio Studio."
+        }
     }
 
     fun checkDub(project: Project) = task("Memeriksa dubbing...") { waitDub(project) }

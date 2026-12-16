@@ -61,7 +61,8 @@ export function elevenlabs(config, fetchFn = fetch, retry = { retries: 2 }) {
               text: chunks[i],
               model_id: modelId,
               voice_settings: {
-                stability: stability ?? preset.stability,
+                // eleven_v3 hanya menerima 0, 0.5, atau 1.
+                stability: modelId === 'eleven_v3' ? Math.round((stability ?? preset.stability) * 2) / 2 : (stability ?? preset.stability),
                 similarity_boost: 0.75,
                 style: expression ?? preset.style,
                 speed: speed ?? preset.speed,

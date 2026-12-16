@@ -77,10 +77,12 @@ test('TTS: audio, kuota, coba ulang, pengembalian kuota', async (t) => {
   const sent = JSON.parse(calls.at(-1).opts.body);
   assert.equal(sent.voice_settings.stability, 0.8);
   assert.equal(calls.at(-1).opts.headers['xi-api-key'], 'kunci-rahasia');
+  await api('POST', '/tts', { token, json: { text: 'a', voiceId: 'p1', speed: 0.699999988, model: 'eleven_v3', style: 'berita' } });
+  assert.deepEqual([JSON.parse(calls.at(-1).opts.body).voice_settings.speed, JSON.parse(calls.at(-1).opts.body).voice_settings.stability], [0.7, 1]);
   failures = 3;
   assert.equal((await api('POST', '/tts', { token, json: { text: 'Gagal', voiceId: 'p1' } })).status, 502);
-  assert.equal((await api('GET', '/me', { token })).body.used, 10);
-  assert.equal((await api('POST', '/tts', { token, json: { text: 'a'.repeat(91), voiceId: 'p1' } })).status, 429);
+  assert.equal((await api('GET', '/me', { token })).body.used, 11);
+  assert.equal((await api('POST', '/tts', { token, json: { text: 'a'.repeat(90), voiceId: 'p1' } })).status, 429);
   const wav = await api('POST', '/tts', { token, json: { text: 'Hai', voiceId: 'p1', format: 'wav' } });
   assert.equal(wav.body.subarray(0, 4).toString(), 'RIFF');
 });

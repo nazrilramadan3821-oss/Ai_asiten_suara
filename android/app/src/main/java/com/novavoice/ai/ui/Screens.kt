@@ -161,10 +161,10 @@ private fun Tts(model: AppViewModel) {
     Chips(listOf("santai", "formal", "narasi", "berita", "cerita", "iklan").map { it to it.replaceFirstChar(Char::uppercase) }, model.style) {
         model.style = it
     }
-    Text("Kecepatan ${"%.2f".format(model.speed)}x")
-    Slider(model.speed, { model.speed = it }, valueRange = 0.7f..1.2f)
-    Consent(model.manual, "Atur intonasi dan ekspresi sendiri") { model.manual = it }
+    Consent(model.manual, "Atur kecepatan, intonasi, dan ekspresi sendiri") { model.manual = it }
     if (model.manual) {
+        Text("Kecepatan ${"%.2f".format(model.speed)}x")
+        Slider(model.speed, { model.speed = it }, valueRange = 0.7f..1.2f)
         Text("Stabilitas (rendah = intonasi lebih hidup): ${"%.2f".format(model.stability)}")
         Slider(model.stability, { model.stability = it })
         Text("Ekspresi: ${"%.2f".format(model.expression)}")

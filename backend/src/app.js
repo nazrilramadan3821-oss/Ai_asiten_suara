@@ -34,7 +34,7 @@ function str(value, label, min, max) {
 
 function range(value, min, max) {
   if (value === undefined || value === null) return undefined;
-  const n = Number(value);
+  const n = Math.round(Number(value) * 1000) / 1000;
   if (!Number.isFinite(n) || n < min || n > max) throw new HttpError(400, `Nilai harus antara ${min} dan ${max}.`);
   return n;
 }
