@@ -55,7 +55,9 @@ class NovaTtsService : TextToSpeechService() {
     override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
         stopped = false
         val prefs = getSharedPreferences("suara", 0)
-        val sid = prefs.getInt("sid", 0).coerceIn(0, 9)
+        // Aplikasi pemanggil (mis. NIKO) boleh memilih suara sendiri; kalau tidak, pakai pilihan di aplikasi ini.
+        val diminta = request.params?.getInt("com.novavoice.offline.sid", -1) ?: -1
+        val sid = (if (diminta in 0..9) diminta else prefs.getInt("sid", 0)).coerceIn(0, 9)
         val persona = Persona.entries[prefs.getInt("persona", 0).coerceIn(0, Persona.entries.size - 1)]
         val speed = request.speechRate / 100f
         val pitch = request.pitch / 100f

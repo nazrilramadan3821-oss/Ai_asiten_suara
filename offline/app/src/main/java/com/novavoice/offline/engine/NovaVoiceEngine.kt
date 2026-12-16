@@ -69,7 +69,8 @@ class NovaVoiceEngine(private val context: Context) {
                 GenerationConfig(
                     sid = sid,
                     speed = (speed * persona.speed * tone.speed / total).coerceIn(0.6f, 1.7f),
-                    numSteps = 5,
+                    // 3 langkah: lebih cepat di HP daripada 5, dengan sedikit penurunan kehalusan.
+                    numSteps = 3,
                     extra = mapOf("lang" to "id"),
                 ),
             )
